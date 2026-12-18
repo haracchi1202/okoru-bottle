@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>怒るボトル</title>
+<title>怒れるメンバー</title>
 <style>
   :root {
     --bg: #1c1c1c;
@@ -139,9 +139,9 @@
 
   .cell {
     position: relative;
-    overflow: visible; /* 湯気がはみ出せるように */
+    overflow: visible; /* 怒りマークがはみ出せるように */
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     justify-content: center;
   }
 
@@ -151,12 +151,14 @@
     object-fit: contain;
     display: block;
     will-change: transform, filter, opacity;
-    transform-origin: bottom center;
+    transform-origin: center center;
   }
 
   /* 押下中：暗転（当たりでも同じ見た目） */
   .cell.pressing .bottle {
-    filter: brightness(0.35);
+    filter: brightness(0.4);
+    transform: scale(0.92);
+    transition: transform 0.08s ease;
   }
 
   .cell.empty { pointer-events: none; }
@@ -173,31 +175,24 @@
     animation: fly-away 0.4s cubic-bezier(0.4, 0, 0.9, 0.4) forwards;
   }
 
-  /* 怒り：溜め→ブルブル震え */
+  /* 怒り：溜め→ブルブル震え（顔を少し拡大しながら） */
   @keyframes shake {
-    0%,100% { transform: translateX(0) translateY(0) rotate(0deg); }
-    15% { transform: translateX(-3px) rotate(-2deg); }
-    30% { transform: translateX(3px) rotate(2deg); }
-    45% { transform: translateX(-3px) rotate(-2deg); }
-    60% { transform: translateX(3px) rotate(2deg); }
-    75% { transform: translateX(-2px) rotate(-1deg); }
+    0%,100% { transform: translateX(0) translateY(0) rotate(0deg) scale(1.15); }
+    15% { transform: translateX(-4px) rotate(-3deg) scale(1.15); }
+    30% { transform: translateX(4px) rotate(3deg) scale(1.15); }
+    45% { transform: translateX(-4px) rotate(-3deg) scale(1.15); }
+    60% { transform: translateX(4px) rotate(3deg) scale(1.15); }
+    75% { transform: translateX(-3px) rotate(-2deg) scale(1.15); }
   }
 
-  /* 怒り画像の見せ方：セル幅の約1.3倍・下端そろえ・中央寄せ・最前面 */
+  /* 怒り顔の見せ方：中央でそのまま少し拡大・最前面 */
   .cell.angry {
     z-index: 50;
     overflow: visible;
   }
   .cell.angry .bottle {
-    position: absolute;
-    bottom: 0;
-    left: 50%;
-    width: 130%;
-    height: auto;
-    max-height: none;
-    transform: translateX(-50%);
-    transform-origin: bottom center;
     filter: none;
+    transform: scale(1.15);
   }
   .cell.angry.shaking .bottle {
     animation: shake 0.4s ease-in-out 1;
@@ -293,7 +288,7 @@
   </div>
 
   <div id="loading">
-    <div class="ltitle">怒るボトル</div>
+    <div class="ltitle">怒れるメンバー</div>
     <div class="spinner"></div>
     <div class="ltext" id="loadText">素材を読み込み中…</div>
   </div>
@@ -303,17 +298,20 @@
 (function () {
   "use strict";
 
-  // ===== ボトル定義（9種類） =====
+  // ===== メンバー定義（11人） =====
+  // normal = ふだんの顔, angry = 怒り顔（members/ 配下・画像AIで生成）
   var BOTTLES = [
-    { key: "original",         normal: "images/original.png",         angry: "images/original_angry.png" },
-    { key: "coco_biscuit",     normal: "images/coco_biscuit.png",     angry: "images/coco_biscuit_angry.png" },
-    { key: "ananas_sour",      normal: "images/ananas_sour.png",      angry: "images/ananas_sour_angry.png" },
-    { key: "wild_berry_tonic", normal: "images/wild_berry_tonic.png", angry: "images/wild_berry_tonic_angry.png" },
-    { key: "red_berry_sour",   normal: "images/red_berry_sour.png",   angry: "images/red_berry_sour_angry.png" },
-    { key: "blueberry",        normal: "images/blueberry.png",        angry: "images/blueberry_angry.png" },
-    { key: "american_ice_tea", normal: "images/american_ice_tea.png", angry: "images/american_ice_tea_angry.png" },
-    { key: "lemon_sour",       normal: "images/lemon_sour.png",       angry: "images/lemon_sour_angry.png" },
-    { key: "apricot_plum",     normal: "images/apricot_plum.png",     angry: "images/apricot_plum_angry.png" }
+    { key: "shosei", normal: "members/shosei.png", angry: "members/shosei_angry.png" },
+    { key: "junki",  normal: "members/junki.png",  angry: "members/junki_angry.png"  },
+    { key: "ruki",   normal: "members/ruki.png",   angry: "members/ruki_angry.png"   },
+    { key: "sukai",  normal: "members/sukai.png",  angry: "members/sukai_angry.png"  },
+    { key: "shoya",  normal: "members/shoya.png",  angry: "members/shoya_angry.png"  },
+    { key: "ren",    normal: "members/ren.png",    angry: "members/ren_angry.png"    },
+    { key: "issei",  normal: "members/issei.png",  angry: "members/issei_angry.png"  },
+    { key: "sho",    normal: "members/sho.png",    angry: "members/sho_angry.png"    },
+    { key: "keigo",  normal: "members/keigo.png",  angry: "members/keigo_angry.png"  },
+    { key: "takumi", normal: "members/takumi.png", angry: "members/takumi_angry.png" },
+    { key: "shion",  normal: "members/shion.png",  angry: "members/shion_angry.png"  }
   ];
 
   var SOUND_TAP = "sounds/tap.m4a";
@@ -419,7 +417,7 @@
 
   function buildLayout() {
     // 9種類を1本ずつ＋残り16本を9種からランダム＝25本
-    var picks = BOTTLES.map(function (b) { return b.key; }); // 9本
+    var picks = BOTTLES.map(function (b) { return b.key; }); // 11人を1マスずつ
     for (var i = 0; i < GRID - BOTTLES.length; i++) {
       picks.push(BOTTLES[Math.floor(Math.random() * BOTTLES.length)].key);
     }
@@ -438,8 +436,8 @@
     return BOTTLES[0];
   }
 
-  // ===== パネルサイズ調整（セル縦横比 349:583 を維持） =====
-  var CELL_RATIO = 349 / 583; // 幅/高さ
+  // ===== パネルサイズ調整（顔は正方形セル 1:1） =====
+  var CELL_RATIO = 1; // 幅/高さ（メンバーの顔は正方形）
   function layoutPanel() {
     var wrap = document.getElementById("field-wrap");
     var cs = getComputedStyle(wrap);
