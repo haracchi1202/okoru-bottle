@@ -299,19 +299,20 @@
   "use strict";
 
   // ===== メンバー定義（11人） =====
-  // normal = ふだんの顔, angry = 怒り顔（members/ 配下・画像AIで生成）
+  // normal = ふだんの顔, angry = 怒り顔（members/ 配下・画像AIで生成・透過ダイカット）
+  // voice = セーフ時のボイス, angryVoice = 怒り時のボイス（sounds/ 配下・AI音声）
   var BOTTLES = [
-    { key: "shosei", normal: "members/shosei.png", angry: "members/shosei_angry.png" },
-    { key: "junki",  normal: "members/junki.png",  angry: "members/junki_angry.png"  },
-    { key: "ruki",   normal: "members/ruki.png",   angry: "members/ruki_angry.png"   },
-    { key: "sukai",  normal: "members/sukai.png",  angry: "members/sukai_angry.png"  },
-    { key: "shoya",  normal: "members/shoya.png",  angry: "members/shoya_angry.png"  },
-    { key: "ren",    normal: "members/ren.png",    angry: "members/ren_angry.png"    },
-    { key: "issei",  normal: "members/issei.png",  angry: "members/issei_angry.png"  },
-    { key: "sho",    normal: "members/sho.png",    angry: "members/sho_angry.png"    },
-    { key: "keigo",  normal: "members/keigo.png",  angry: "members/keigo_angry.png"  },
-    { key: "takumi", normal: "members/takumi.png", angry: "members/takumi_angry.png" },
-    { key: "shion",  normal: "members/shion.png",  angry: "members/shion_angry.png"  }
+    { key: "shosei", normal: "members/shosei.png", angry: "members/shosei_angry.png", voice: "sounds/voice_shosei.mp3", angryVoice: "sounds/voice_shosei_angry.mp3" },
+    { key: "junki",  normal: "members/junki.png",  angry: "members/junki_angry.png",  voice: "sounds/voice_junki.mp3",  angryVoice: "sounds/voice_junki_angry.mp3"  },
+    { key: "ruki",   normal: "members/ruki.png",   angry: "members/ruki_angry.png",   voice: "sounds/voice_ruki.mp3",   angryVoice: "sounds/voice_ruki_angry.mp3"   },
+    { key: "sukai",  normal: "members/sukai.png",  angry: "members/sukai_angry.png",  voice: "sounds/voice_sukai.mp3",  angryVoice: "sounds/voice_sukai_angry.mp3"  },
+    { key: "shoya",  normal: "members/shoya.png",  angry: "members/shoya_angry.png",  voice: "sounds/voice_shoya.mp3",  angryVoice: "sounds/voice_shoya_angry.mp3"  },
+    { key: "ren",    normal: "members/ren.png",    angry: "members/ren_angry.png",    voice: "sounds/voice_ren.mp3",    angryVoice: "sounds/voice_ren_angry.mp3"    },
+    { key: "issei",  normal: "members/issei.png",  angry: "members/issei_angry.png",  voice: "sounds/voice_issei.mp3",  angryVoice: "sounds/voice_issei_angry.mp3"  },
+    { key: "sho",    normal: "members/sho.png",    angry: "members/sho_angry.png",    voice: "sounds/voice_sho.mp3",    angryVoice: "sounds/voice_sho_angry.mp3"    },
+    { key: "keigo",  normal: "members/keigo.png",  angry: "members/keigo_angry.png",  voice: "sounds/voice_keigo.mp3",  angryVoice: "sounds/voice_keigo_angry.mp3"  },
+    { key: "takumi", normal: "members/takumi.png", angry: "members/takumi_angry.png", voice: "sounds/voice_takumi.mp3", angryVoice: "sounds/voice_takumi_angry.mp3" },
+    { key: "shion",  normal: "members/shion.png",  angry: "members/shion_angry.png",  voice: "sounds/voice_shion.mp3",  angryVoice: "sounds/voice_shion_angry.mp3"  }
   ];
 
   var SOUND_TAP = "sounds/tap.m4a";
@@ -394,14 +395,19 @@
   }
 
   function preloadAll() {
-    // 画像18枚（通常9＋怒り9）はJSのImageオブジェクトでプリロード
+    // 画像（通常11＋怒り11）はJSのImageオブジェクトでプリロード
     var imgUrls = [];
     BOTTLES.forEach(function (b) { imgUrls.push(b.normal); imgUrls.push(b.angry); });
     var imgPromises = imgUrls.map(preloadImage);
 
-    // 音声はAudioContext作成後にデコード
+    // 音声はAudioContext作成後にデコード（共通SE＋メンバー別ボイス）
     ensureAudioCtx();
-    var sndPromises = [loadSoundBuffer(SOUND_TAP), loadSoundBuffer(SOUND_ANGRY)];
+    var sndUrls = [SOUND_TAP, SOUND_ANGRY];
+    BOTTLES.forEach(function (b) {
+      if (b.voice) sndUrls.push(b.voice);
+      if (b.angryVoice) sndUrls.push(b.angryVoice);
+    });
+    var sndPromises = sndUrls.map(loadSoundBuffer);
 
     return Promise.all(imgPromises.concat(sndPromises));
   }
@@ -545,9 +551,11 @@
     }
   }
 
-  // セーフ：音→跳ねて飛ぶ→空白
+  // セーフ：そのメンバーのボイス→跳ねて飛ぶ→空白
   function triggerSafe(cell) {
-    playSound(SOUND_TAP);
+    var i = parseInt(cell.dataset.i, 10);
+    var member = bottleByKey(cellData[i]);
+    playSound(member.voice || SOUND_TAP);
     cell.classList.add("flying");
     remaining--;
     // 飛んでいく演出中でも他はタップ可能（stateはplayingのまま）
@@ -573,8 +581,8 @@
       cell.classList.remove("pressing");
       cell.classList.add("angry", "shaking");
 
-      // 音＋震え（約0.4秒）
-      playSound(SOUND_ANGRY);
+      // そのメンバーの怒りボイス＋震え（約0.4秒）
+      playSound(bottle.angryVoice || SOUND_ANGRY);
 
       // 他のボトルをフェードアウト
       cells.forEach(function (c) {
