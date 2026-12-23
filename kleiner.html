@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>怒るクライナー</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&family=Baloo+2:wght@700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #1c1c1c;
+    --panel: #ffffff;
+    --cols: 5;
+    --rows: 5;
+    --gap: 4px;
+    --pop: 'Mochiy Pop One', 'Baloo 2', 'Hiragino Maru Gothic ProN', 'Rounded Mplus 1c', system-ui, sans-serif;
+  }
+
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    height: 100%;
+    background:
+      radial-gradient(circle at 16% 10%, rgba(255,150,80,0.22), transparent 42%),
+      radial-gradient(circle at 86% 16%, rgba(130,100,255,0.26), transparent 46%),
+      radial-gradient(circle at 50% 118%, rgba(255,80,140,0.28), transparent 58%),
+      linear-gradient(160deg, #2c2447 0%, #1e1832 58%, #140f24 100%);
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Segoe UI", sans-serif;
+    color: #fff;
+    display: flex;
+    justify-content: center;
+  }
+
+  /* ポップ字体を結果・ルーレット・見出しへ適用 */
+  .playtitle, .seg-label, .stop-btn, .roulette-cap, .rb-big, #loading .ltitle {
+    font-family: var(--pop);
+  }
+
+  img { -webkit-user-drag: none; user-drag: none; pointer-events: none; }
+
+  /* 縦長スマホ基準。PCでは中央に縦長表示 */
+  #app {
+    width: 100%;
+    max-width: 480px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+
+  /* ===== ヘッダー ===== */
+  header {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px 10px;
+    position: relative;
+    z-index: 2;
+  }
+
+  .hbtn {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.85);
+    background: transparent;
+    color: #fff;
+    font-size: 20px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex: 0 0 auto;
+    touch-action: manipulation;
+  }
+  .hbtn:active { background: rgba(255,255,255,0.12); }
+
+  .hright { display: flex; align-items: center; gap: 10px; }
+
+  .noads {
+    height: 40px;
+    padding: 0 12px;
+    border-radius: 20px;
+    border: 2px solid rgba(255,255,255,0.8);
+    background: rgba(255,255,255,0.08);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+  }
+
+  /* リトライは結果画面のときだけ中央に表示 */
+  .retry-btn {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 24px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+  }
+  #app.state-result .retry-btn {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  #app.state-result .noads { opacity: 0.4; }
+
+  .playtitle {
+    position: absolute;
+    left: 50%;
+    top: calc(env(safe-area-inset-top, 0px) + 16px);
+    transform: translateX(-50%);
+    font-size: 15px;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+    color: #fff;
+    padding: 4px 13px;
+    border-radius: 999px;
+    background: linear-gradient(180deg,#ff7aa8,#ff4f7e);
+    box-shadow: 0 4px 0 #c22b55, 0 8px 16px rgba(0,0,0,0.35);
+    -webkit-text-stroke: 0.5px rgba(255,255,255,0.4);
+    pointer-events: none;
+    z-index: 2;
+  }
+  #app.state-result .playtitle { opacity: 0; }
+
+  /* ===== プレイフィールド ===== */
+  #field-wrap {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 16px 18px;
+    min-height: 0;
+    position: relative;
+    z-index: 1;
+  }
+
+  #panel {
+    position: relative;
+    background:
+      radial-gradient(circle at 50% 0%, #ffffff 0%, #fdf4ff 70%, #f6ecff 100%);
+    border-radius: 22px;
+    display: grid;
+    grid-template-columns: repeat(var(--cols), 1fr);
+    grid-template-rows: repeat(var(--rows), 1fr);
+    gap: var(--gap);
+    padding: var(--gap);
+    box-shadow:
+      0 0 0 4px #ffffff,
+      0 0 0 9px #ff6ea8,
+      0 0 0 12px rgba(255,255,255,0.65),
+      0 16px 40px rgba(0,0,0,0.45);
+  }
+
+  .cell {
+    position: relative;
+    overflow: visible;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  .bottle {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    will-change: transform, filter, opacity;
+    transform-origin: bottom center;
+  }
+
+  /* 押下中：暗転 */
+  .cell.pressing .bottle {
+    filter: brightness(0.35);
+  }
+
+  .cell.empty { pointer-events: none; }
+  .cell.empty .bottle { display: none; }
+
+  /* セーフ：跳ねて上へ飛ぶ */
+  @keyframes fly-away {
+    0%   { transform: translateY(0) scale(1); }
+    18%  { transform: translateY(8%) scale(1.05, 0.92); }
+    40%  { transform: translateY(-6%) scale(0.98, 1.04); }
+    100% { transform: translateY(-160%) scale(0.7); opacity: 0; }
+  }
+  .cell.flying .bottle {
+    animation: fly-away 0.4s cubic-bezier(0.4, 0, 0.9, 0.4) forwards;
+  }
+
+  /* 当たり：その場で少し震える（顔は変えない） */
+  @keyframes shake {
+    0%,100% { transform: translateX(0) translateY(0) rotate(0deg); }
+    15% { transform: translateX(-3px) rotate(-2deg); }
+    30% { transform: translateX(3px) rotate(2deg); }
+    45% { transform: translateX(-3px) rotate(-2deg); }
+    60% { transform: translateX(3px) rotate(2deg); }
+    75% { transform: translateX(-2px) rotate(-1deg); }
+  }
+  .cell.hit { z-index: 50; overflow: visible; }
+  .cell.hit .bottle { filter: none; }
+  .cell.hit.shaking .bottle { animation: shake 0.4s ease-in-out 1; }
+
+  /* 他ボトルのフェードアウト（ズーム演出時） */
+  .cell.fade .bottle {
+    transition: opacity 0.3s ease;
+    opacity: 0;
+  }
+
+  /* ===== 結果レイヤー：当たりボトルを中央にズーム（通常画像のまま） ===== */
+  #result-layer {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    pointer-events: none;
+  }
+  #app.state-pop #result-layer,
+  #app.state-roulette #result-layer,
+  #app.state-result #result-layer { display: flex; }
+
+  @keyframes zoom-in {
+    0%   { transform: scale(0.25); opacity: 0.6; }
+    70%  { transform: scale(1.08); opacity: 1; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  @keyframes prunprun {
+    0%,100% { transform: scale(1) rotate(-1.5deg); }
+    50%     { transform: scale(1.02) rotate(1.5deg); }
+  }
+  /* 蓋が抜けた瞬間のビクッ */
+  @keyframes pop-jolt {
+    0%   { transform: scale(1) translateY(0); }
+    30%  { transform: scale(1.06) translateY(-4%); }
+    55%  { transform: scale(0.98) translateY(1%); }
+    100% { transform: scale(1) translateY(0); }
+  }
+
+  #bottle-stage {
+    position: relative;
+    height: 60%;
+    aspect-ratio: 349 / 583;
+    max-width: 62%;
+  }
+  .bstack {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+  /* 本体：フタが飛んだら上部を切って“開いた口”に見せる */
+  #bottle-body { clip-path: inset(0 0 0 0); transition: clip-path 0.12s ease; }
+  #bottle-body.opened { clip-path: inset(17% 0 0 0); }
+  /* フタ片：画像の上部17%（＝実際のフタ）だけを表示して、それが飛んでいく */
+  #bottle-cap {
+    clip-path: inset(0 0 83% 0);
+    transform-origin: 50% 20%;
+    opacity: 1;
+  }
+  #bottle-cap.go { animation: cap-fly 1.15s cubic-bezier(0.16,0.5,0.3,1) forwards; }
+
+  /* フタが飛んだ後に見える“開いた飲み口”（画像参考：透明ガラスの首＋ねじ口＋色付きリング） */
+  #bottle-mouth {
+    position: absolute;
+    left: 50%;
+    top: 3%;
+    width: 30%;
+    height: 17%;
+    transform: translate(-50%, 0) scale(0.5);
+    transform-origin: 50% 92%;
+    opacity: 0;
+    z-index: 3;
+    pointer-events: none;
+  }
+  #bottle-mouth.show {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+    transition: opacity 0.2s ease 0.18s, transform 0.35s cubic-bezier(0.34,1.56,0.64,1) 0.18s;
+  }
+  /* 透明なガラスの首 */
+  .neck-glass {
+    position: absolute;
+    left: 16%; right: 16%;
+    top: 10%; bottom: 16%;
+    border-radius: 16% / 7%;
+    background: linear-gradient(90deg,
+      rgba(255,255,255,0.06) 0%,
+      rgba(255,255,255,0.50) 20%,
+      rgba(255,255,255,0.12) 44%,
+      rgba(255,255,255,0.40) 66%,
+      rgba(255,255,255,0.08) 100%);
+    box-shadow: inset 0 0 5px rgba(255,255,255,0.35);
+  }
+  /* ねじ山（上部の横すじ） */
+  .neck-threads {
+    position: absolute;
+    left: 0; right: 0; top: 0; height: 52%;
+    border-radius: inherit;
+    background: repeating-linear-gradient(180deg,
+      rgba(255,255,255,0) 0 3px,
+      rgba(255,255,255,0.5) 3px 4px,
+      rgba(90,90,90,0.18) 4px 6px);
+  }
+  /* 首の根元の色付きリング（フタの色＝JSで指定） */
+  .neck-ring {
+    position: absolute;
+    left: 50%; bottom: 2%;
+    width: 86%; height: 26%;
+    transform: translateX(-50%);
+    border-radius: 50%;
+    background: var(--ring, #e23b3b);
+    box-shadow: inset 0 -3px 4px rgba(0,0,0,0.3),
+                inset 0 2px 2px rgba(255,255,255,0.35),
+                0 2px 3px rgba(0,0,0,0.3);
+  }
+  /* 飲み口（上のリング／内側の暗がり） */
+  .neck-rim {
+    position: absolute;
+    left: 50%; top: 2%;
+    width: 72%; height: 20%;
+    transform: translateX(-50%);
+    border-radius: 50%;
+    background: radial-gradient(ellipse at 50% 42%,
+      rgba(35,45,50,0.6) 0%, rgba(120,135,140,0.3) 58%, rgba(255,255,255,0.55) 82%);
+    border: 1.5px solid rgba(255,255,255,0.7);
+    box-shadow: inset 0 2px 3px rgba(0,0,0,0.45);
+  }
+
+  #app.state-pop #bottle-stage {
+    animation: zoom-in 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  }
+  #app.state-pop #bottle-stage.jolt {
+    animation: pop-jolt 0.5s ease-out 1;
+  }
+  #app.state-roulette #bottle-stage,
+  #app.state-result #bottle-stage {
+    opacity: 0.2;
+    transform: scale(0.8);
+    transition: opacity 0.4s ease, transform 0.4s ease;
+  }
+
+  /* ===== 飛ぶ蓋 ＆ しぶき ===== */
+  #fx {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 101;
+  }
+  @keyframes cap-fly {
+    0%   { opacity: 1; transform: translate(0, 0) rotate(0deg) scale(1); }
+    10%  { opacity: 1; transform: translate(4px, -80px) rotate(90deg) scale(1.08); }
+    55%  { opacity: 1; transform: translate(70px, -250px) rotate(360deg) scale(0.95); }
+    100% { opacity: 0; transform: translate(170px, -460px) rotate(820deg) scale(0.65); }
+  }
+
+  .spark {
+    position: absolute;
+    top: 26%;
+    font-size: 22px;
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  @keyframes spark-fly {
+    0%   { opacity: 0; transform: translate(0,0) scale(0.4); }
+    20%  { opacity: 1; }
+    100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.1); }
+  }
+  .spark.go { animation: spark-fly 0.8s ease-out forwards; }
+
+  /* ===== ルーレット ===== */
+  #roulette {
+    position: absolute;
+    inset: 0;
+    z-index: 120;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 22px;
+    padding: 0 20px;
+  }
+  #app.state-roulette #roulette,
+  #app.state-result #roulette { display: flex; }
+
+  .roulette-cap {
+    font-size: 16px;
+    font-weight: 900;
+    letter-spacing: 1px;
+    color: #fff;
+    text-shadow: 0 2px 0 rgba(0,0,0,0.35);
+    opacity: 0.9;
+  }
+
+  .wheel-wrap {
+    position: relative;
+    width: 272px;
+    height: 272px;
+    max-width: 74vw;
+    max-height: 74vw;
+  }
+
+  /* 上の指し示す針 */
+  .pointer {
+    position: absolute;
+    top: -6px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0; height: 0;
+    border-left: 16px solid transparent;
+    border-right: 16px solid transparent;
+    border-top: 26px solid #fff;
+    filter: drop-shadow(0 3px 4px rgba(0,0,0,0.5));
+    z-index: 3;
+  }
+  .pointer::after {
+    content: "";
+    position: absolute;
+    left: 50%; top: -31px;
+    transform: translateX(-50%);
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: #ff4f7e;
+    box-shadow: 0 0 0 3px #fff;
+  }
+
+  .wheel {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 7px solid #fff;
+    box-shadow: 0 0 0 6px rgba(255,255,255,0.3), 0 14px 34px rgba(0,0,0,0.5);
+    background: conic-gradient(
+      #ff5d73 0deg 72deg,
+      #ffb13d 72deg 144deg,
+      #4dd0a7 144deg 216deg,
+      #4d9bff 216deg 288deg,
+      #b06dff 288deg 360deg
+    );
+  }
+  /* 中央ハブ */
+  .hub {
+    position: absolute;
+    left: 50%; top: 50%;
+    width: 46px; height: 46px;
+    transform: translate(-50%,-50%);
+    border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, #fff, #e9e9ff 70%);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+    z-index: 2;
+  }
+
+  .seg-label {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 80px;
+    height: 80px;
+    margin-left: -40px;
+    margin-top: -40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform-origin: center center;
+    font-size: 34px;
+    font-weight: 900;
+    color: #fff;
+    -webkit-text-stroke: 1.5px rgba(0,0,0,0.3);
+    text-shadow: 0 3px 0 rgba(0,0,0,0.3);
+    white-space: nowrap;
+  }
+  .seg-label.zen { font-size: 26px; } /* 「全員」は少し小さめ */
+
+  .stop-btn {
+    appearance: none;
+    border: none;
+    padding: 15px 46px;
+    border-radius: 999px;
+    font-size: 22px;
+    font-weight: 900;
+    letter-spacing: 2px;
+    color: #fff;
+    background: linear-gradient(180deg,#ff7aa8,#ff3d6e);
+    box-shadow: 0 6px 0 #c22b55, 0 10px 20px rgba(0,0,0,0.4);
+    cursor: pointer;
+    transition: transform 0.05s ease, box-shadow 0.05s ease;
+  }
+  .stop-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #c22b55, 0 5px 10px rgba(0,0,0,0.4); }
+  .stop-btn:disabled { opacity: 0.45; pointer-events: none; }
+
+  /* 結果バナー */
+  #result-banner {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%,-50%) scale(0.4);
+    opacity: 0;
+    z-index: 130;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+  }
+  #app.state-result #result-banner {
+    opacity: 1;
+    transform: translate(-50%,-50%) scale(1);
+    transition: transform 0.4s cubic-bezier(0.34,1.56,0.64,1), opacity 0.3s ease;
+  }
+  /* 結果を囲む下地プレート（視認性アップ） */
+  .rb-plate {
+    background: rgba(22,14,32,0.82);
+    border: 4px solid #fff;
+    border-radius: 28px;
+    padding: 14px 42px;
+    box-shadow: 0 12px 34px rgba(0,0,0,0.55), 0 0 0 8px rgba(255,255,255,0.14);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .rb-big {
+    font-size: 96px;
+    font-weight: 800;
+    line-height: 1;
+    color: #ffe14d;                       /* 明るい黄色のベタ塗り */
+    -webkit-text-stroke: 4px #7a1b3a;     /* 濃い輪郭で読みやすく */
+    text-shadow: 0 5px 0 #c22b55, 0 10px 12px rgba(0,0,0,0.5);
+  }
+  /* 「自分以外全員」は2段・小さめで表示 */
+  .rb-big.zenbig {
+    font-size: 58px;
+    -webkit-text-stroke: 3px #7a1b3a;
+    line-height: 1.08;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .rb-small {
+    font-size: 30px;
+    -webkit-text-stroke: 2px #7a1b3a;
+  }
+  #app.state-result #roulette .wheel-wrap,
+  #app.state-result #roulette .stop-btn,
+  #app.state-result #roulette .roulette-cap { opacity: 0.18; transition: opacity 0.3s ease; }
+  /* 結果画面：ルーレット層がクリックを奪わないようにして「もう一度」を押せるようにする */
+  #app.state-result #roulette { pointer-events: none; }
+  #app.state-result header { z-index: 130; }
+
+  /* ===== ローディング ===== */
+  #loading {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    z-index: 200;
+    transition: opacity 0.3s ease;
+    background:
+      radial-gradient(circle at 50% 18%, rgba(130,100,255,0.35), transparent 55%),
+      linear-gradient(160deg, #2c2447 0%, #1a1530 100%);
+  }
+  #loading.hidden { opacity: 0; pointer-events: none; }
+  .spinner {
+    width: 44px;
+    height: 44px;
+    border: 4px solid rgba(255,255,255,0.2);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #loading .ltext { font-size: 14px; color: rgba(255,255,255,0.75); }
+  #loading .ltitle {
+    font-size: 26px; font-weight: 900; letter-spacing: 2px;
+    background: linear-gradient(180deg,#fff,#ffd3e6);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    text-shadow: 0 3px 0 rgba(209,18,34,0.35);
+  }
+</style>
+</head>
+<body>
+<div id="app" class="state-loading">
+  <header>
+    <button class="hbtn" id="backBtn" aria-label="戻る">&#8592;</button>
+    <div class="playtitle">怒るクライナー</div>
+    <button class="hbtn retry-btn" id="retryBtn" aria-label="リトライ">&#10227;</button>
+    <div class="hright">
+      <button class="noads" id="noAdsBtn">NO ADS</button>
+      <button class="hbtn" id="muteBtn" aria-label="ミュート切替">&#128266;</button>
+    </div>
+  </header>
+
+  <div id="field-wrap">
+    <div id="panel">
+      <!-- 25セルはJSで生成 -->
+      <div id="result-layer">
+        <div id="bottle-stage">
+          <img id="bottle-body" class="bstack" alt="">
+          <img id="bottle-cap" class="bstack" alt="">
+          <div id="bottle-mouth">
+            <div class="neck-glass"><div class="neck-threads"></div></div>
+            <div class="neck-ring"></div>
+            <div class="neck-rim"></div>
+          </div>
+        </div>
+        <div id="fx"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ルーレット -->
+  <div id="roulette">
+    <div class="roulette-cap">ストップを押して止める！</div>
+    <div class="wheel-wrap">
+      <div class="pointer"></div>
+      <div class="wheel" id="wheel">
+        <div class="hub"></div>
+        <!-- seg-label はJSで生成 -->
+      </div>
+    </div>
+    <button class="stop-btn" id="stopBtn">ストップ</button>
+
+    <div id="result-banner">
+      <div class="rb-plate">
+        <div class="rb-big" id="rbBig">×1</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="loading">
+    <div class="ltitle">怒るクライナー</div>
+    <div class="spinner"></div>
+    <div class="ltext" id="loadText">素材を読み込み中…</div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ===== クライナーのボトル（9種類） =====
+  // 当たりでも「顔（画像）は変えない」。通常画像のまま蓋が外れる演出をする。
+  var BOTTLES = [
+    { key: "original",         normal: "images/original.png" },
+    { key: "coco_biscuit",     normal: "images/coco_biscuit.png" },
+    { key: "ananas_sour",      normal: "images/ananas_sour.png" },
+    { key: "wild_berry_tonic", normal: "images/wild_berry_tonic.png" },
+    { key: "red_berry_sour",   normal: "images/red_berry_sour.png" },
+    { key: "blueberry",        normal: "images/blueberry.png" },
+    { key: "american_ice_tea", normal: "images/american_ice_tea.png" },
+    { key: "lemon_sour",       normal: "images/lemon_sour.png" },
+    { key: "apricot_plum",     normal: "images/apricot_plum.png" }
+  ];
+
+  // ===== ルーレットの出目（×1〜×4・全員）＝「広さ」 =====
+  // ===== ルーレットの色（ラベル→色） =====
+  var COLOR = {
+    "×1": "#4dd0a7",
+    "×2": "#4d9bff",
+    "×3": "#ffb13d",
+    "×4": "#ff5d73",
+    "全員": "#b06dff"
+  };
+  var currentSegs = [];   // いまの扇（ラベル・開始角・角度）
+
+  var SOUND_TAP = "sounds/tap.m4a";
+  var SOUND_POP = "sounds/angry.m4a"; // 蓋がポンッと抜ける音として流用
+  var GRID = 25;
+
+  // ===== DOM参照 =====
+  var app = document.getElementById("app");
+  var panel = document.getElementById("panel");
+  var resultLayer = document.getElementById("result-layer");
+  var bottleStage = document.getElementById("bottle-stage");
+  var bottleBody = document.getElementById("bottle-body");
+  var bottleCap = document.getElementById("bottle-cap");
+  var bottleMouth = document.getElementById("bottle-mouth");
+  var fx = document.getElementById("fx");
+  var loading = document.getElementById("loading");
+  var loadText = document.getElementById("loadText");
+  var muteBtn = document.getElementById("muteBtn");
+  var retryBtn = document.getElementById("retryBtn");
+  var wheel = document.getElementById("wheel");
+  var stopBtn = document.getElementById("stopBtn");
+  var rbBig = document.getElementById("rbBig");
+
+  // ===== 状態 =====
+  var state = "loading";   // loading | playing | pop | roulette | result
+  var angryIndex = -1;     // 当たりのマス番号（内部のみ）
+  var angryBottleKey = null;
+  var cellData = [];
+  var cells = [];
+  var remaining = 0;
+  var taps = 0;            // このラウンドのタップ回数（当たりを引くまでの回数）
+
+  // ルーレット制御
+  var spinning = false;
+  var stopped = false;
+  var curAngle = 0;        // いまの回転角（度）
+
+  // ===== オーディオ =====
+  var audioCtx = null;
+  var buffers = {};
+  var muted = false;
+  try { muted = localStorage.getItem("okoru_muted") === "1"; } catch (e) {}
+
+  function updateMuteIcon() { muteBtn.innerHTML = muted ? "&#128263;" : "&#128266;"; }
+  updateMuteIcon();
+
+  function ensureAudioCtx() {
+    if (!audioCtx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  }
+
+  function playSound(url) {
+    if (muted || !audioCtx || !buffers[url]) return;
+    try {
+      var src = audioCtx.createBufferSource();
+      src.buffer = buffers[url];
+      src.connect(audioCtx.destination);
+      src.start(0);
+    } catch (e) {}
+  }
+
+  // ===== プリロード =====
+  var imgCache = {};   // url -> Image（色サンプリング用に保持）
+  function preloadImage(url) {
+    return new Promise(function (resolve) {
+      var img = new Image();
+      img.onload = function () { imgCache[url] = img; resolve(); };
+      img.onerror = function () { resolve(); };
+      img.src = url;
+    });
+  }
+
+  // ボトル上部（フタ）の平均色を取り出して、飲み口の色付きリングに使う
+  var sampleCanvas = null, sampleCtx = null;
+  function capColor(url) {
+    var img = imgCache[url];
+    if (!img) return "#e23b3b";
+    try {
+      if (!sampleCanvas) { sampleCanvas = document.createElement("canvas"); sampleCtx = sampleCanvas.getContext("2d"); }
+      var w = img.naturalWidth || 349, h = img.naturalHeight || 582;
+      sampleCanvas.width = w; sampleCanvas.height = h;
+      sampleCtx.drawImage(img, 0, 0, w, h);
+      var x0 = Math.floor(w * 0.30), x1 = Math.floor(w * 0.70);
+      var y0 = Math.floor(h * 0.03), y1 = Math.floor(h * 0.12);
+      var d = sampleCtx.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+      var r = 0, g = 0, b = 0, n = 0;
+      for (var i = 0; i < d.length; i += 4) {
+        if (d[i + 3] < 200) continue;         // 透明は除外
+        r += d[i]; g += d[i + 1]; b += d[i + 2]; n++;
+      }
+      if (!n) return "#e23b3b";
+      return "rgb(" + Math.round(r / n) + "," + Math.round(g / n) + "," + Math.round(b / n) + ")";
+    } catch (e) { return "#e23b3b"; }
+  }
+  function loadSoundBuffer(url) {
+    return fetch(url)
+      .then(function (r) { return r.arrayBuffer(); })
+      .then(function (buf) {
+        return new Promise(function (resolve) {
+          if (!audioCtx) { resolve(); return; }
+          audioCtx.decodeAudioData(buf, function (decoded) { buffers[url] = decoded; resolve(); }, function () { resolve(); });
+        });
+      })
+      .catch(function () {});
+  }
+  function preloadAll() {
+    var imgPromises = BOTTLES.map(function (b) { return preloadImage(b.normal); });
+    ensureAudioCtx();
+    var sndPromises = [loadSoundBuffer(SOUND_TAP), loadSoundBuffer(SOUND_POP)];
+    return Promise.all(imgPromises.concat(sndPromises));
+  }
+
+  // ===== 配置 =====
+  function shuffle(arr) {
+    for (var i = arr.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+    }
+    return arr;
+  }
+  function buildLayout() {
+    var picks = BOTTLES.map(function (b) { return b.key; });
+    for (var i = 0; i < GRID - BOTTLES.length; i++) {
+      picks.push(BOTTLES[Math.floor(Math.random() * BOTTLES.length)].key);
+    }
+    shuffle(picks);
+    cellData = picks;
+    angryIndex = Math.floor(Math.random() * GRID);
+    angryBottleKey = cellData[angryIndex];
+    taps = 0;
+  }
+  function bottleByKey(key) {
+    for (var i = 0; i < BOTTLES.length; i++) if (BOTTLES[i].key === key) return BOTTLES[i];
+    return BOTTLES[0];
+  }
+
+  // ===== パネルサイズ（セル縦横比 349:583） =====
+  var CELL_RATIO = 349 / 583;
+  function layoutPanel() {
+    var wrap = document.getElementById("field-wrap");
+    var cs = getComputedStyle(wrap);
+    var availW = wrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    var availH = wrap.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    var gap = 4, pad = 4, cols = 5, rows = 5;
+    var cellWByWidth = (availW - (cols - 1) * gap - 2 * pad) / cols;
+    var cellHByHeight = (availH - (rows - 1) * gap - 2 * pad) / rows;
+    var cellWByHeight = cellHByHeight * CELL_RATIO;
+    var cellW = Math.min(cellWByWidth, cellWByHeight);
+    if (cellW <= 0) cellW = 10;
+    var cellH = cellW / CELL_RATIO;
+    panel.style.width = (cols * cellW + (cols - 1) * gap + 2 * pad) + "px";
+    panel.style.height = (rows * cellH + (rows - 1) * gap + 2 * pad) + "px";
+  }
+
+  // ===== グリッド生成 =====
+  function buildGrid() {
+    cells = [];
+    panel.querySelectorAll(".cell").forEach(function (c) { c.remove(); });
+    for (var i = 0; i < GRID; i++) {
+      var cell = document.createElement("div");
+      cell.className = "cell";
+      cell.dataset.i = i;
+      var img = document.createElement("img");
+      img.className = "bottle";
+      img.src = bottleByKey(cellData[i]).normal;
+      img.alt = "";
+      cell.appendChild(img);
+      panel.insertBefore(cell, resultLayer);
+      cells.push(cell);
+    }
+    remaining = GRID;
+  }
+
+  // ===== タップ =====
+  var pressingCell = null;
+  function onPointerDown(e) {
+    if (state !== "playing") return;
+    var cell = e.target.closest ? e.target.closest(".cell") : null;
+    if (!cell) return;
+    if (cell.classList.contains("empty") || cell.classList.contains("flying")) return;
+    ensureAudioCtx();
+    pressingCell = cell;
+    cell.classList.add("pressing");
+  }
+  function onPointerUp(e) {
+    if (state !== "playing") return;
+    if (!pressingCell) return;
+    var cell = pressingCell;
+    pressingCell = null;
+    cell.classList.remove("pressing");
+    var endCell = null;
+    if (e.target && e.target.closest) endCell = e.target.closest(".cell");
+    if (!endCell && e.clientX != null) {
+      var el = document.elementFromPoint(e.clientX, e.clientY);
+      if (el && el.closest) endCell = el.closest(".cell");
+    }
+    if (endCell !== cell) return;
+    var i = parseInt(cell.dataset.i, 10);
+    taps++;
+    if (i === angryIndex) triggerPop(cell);
+    else triggerSafe(cell);
+  }
+  function onPointerCancel() {
+    if (pressingCell) { pressingCell.classList.remove("pressing"); pressingCell = null; }
+  }
+
+  // セーフ：音→跳ねて飛ぶ→空白
+  function triggerSafe(cell) {
+    playSound(SOUND_TAP);
+    cell.classList.add("flying");
+    remaining--;
+    setTimeout(function () {
+      cell.classList.remove("flying");
+      cell.classList.add("empty");
+    }, 400);
+  }
+
+  // ===== 当たり：顔は変えず「蓋が外れる」→ルーレットへ =====
+  function triggerPop(cell) {
+    state = "pop";
+    app.classList.remove("state-playing");
+    app.classList.add("state-pop");
+
+    var bottle = bottleByKey(angryBottleKey);
+
+    // 当たりボトルを中央にズーム（顔＝画像はそのまま・フタも最初は閉じている）
+    bottleStage.className = "";
+    bottleBody.src = bottle.normal;
+    bottleCap.src = bottle.normal;
+    bottleBody.classList.remove("opened");
+    bottleCap.classList.remove("go");
+    bottleMouth.classList.remove("show");
+    bottleMouth.style.setProperty("--ring", capColor(bottle.normal)); // 根元リングをフタの色に
+
+    // 少し溜めてから
+    setTimeout(function () {
+      cell.classList.remove("pressing");
+      cell.classList.add("hit", "shaking");
+      cells.forEach(function (c) { if (c !== cell) c.classList.add("fade"); });
+
+      // ズーム完了あたりで「本物のフタ」がポンッと飛ぶ
+      setTimeout(function () {
+        playSound(SOUND_POP);
+        bottleStage.classList.add("jolt");  // ビクッ
+        bottleCap.classList.add("go");       // フタが飛んでいく
+        bottleBody.classList.add("opened");  // 飛んだあとは口が開いた状態
+        bottleMouth.classList.add("show");   // 開いた飲み口を表示
+        launchSplash();
+        // 蓋が飛び切ってから → ルーレット開始
+        setTimeout(openRoulette, 1250);
+      }, 320);
+    }, 180);
+  }
+
+  // フタが抜けた瞬間のしぶき
+  function launchSplash() {
+    fx.innerHTML = "";
+    var dirs = [[-60,-150],[60,-150],[-90,-80],[90,-80],[0,-190]];
+    var marks = ["&#10024;","&#128167;","&#10024;","&#128167;","&#128165;"]; // ✨💧✨💧💥
+    for (var k = 0; k < dirs.length; k++) {
+      (function (k) {
+        var s = document.createElement("div");
+        s.className = "spark";
+        s.innerHTML = marks[k];
+        s.style.setProperty("--dx", dirs[k][0] + "px");
+        s.style.setProperty("--dy", dirs[k][1] + "px");
+        fx.appendChild(s);
+        requestAnimationFrame(function () { s.classList.add("go"); });
+      })(k);
+    }
+  }
+
+  // ===== ルーレット =====
+  // タップ回数に応じた基本ウェイト（扇の出やすさ）
+  function tierWeights(t) {
+    if (t <= 5) {
+      // 序盤（1〜5回）：×1・×2 が多め
+      return [
+        { label: "×1", w: 5 }, { label: "×2", w: 4 },
+        { label: "×3", w: 2 }, { label: "×4", w: 1 }, { label: "全員", w: 0.6 }
+      ];
+    }
+    if (t <= 15) {
+      // 中盤（6〜15回）：×3・×4 が多め
+      return [
+        { label: "×1", w: 1.2 }, { label: "×2", w: 1.6 },
+        { label: "×3", w: 4 }, { label: "×4", w: 4 }, { label: "全員", w: 1.6 }
+      ];
+    }
+    // 終盤（16回〜）：×1・×2 は消滅。×4 か 自分以外全員 のみ
+    return [
+      { label: "×4", w: 1 }, { label: "全員", w: 1 }
+    ];
+  }
+
+  // 扇の面積をランダムに決めてセグメント配列を作る
+  function buildSegments(t) {
+    var base = tierWeights(t);
+    var raw = base.map(function (s) {
+      return { label: s.label, r: s.w * (0.6 + Math.random() * 0.9) };
+    });
+    var sum = raw.reduce(function (a, b) { return a + b.r; }, 0);
+    var n = raw.length;
+    var minDeg = n >= 4 ? 26 : 44;       // ラベルが乗る最小角度
+    var free = 360 - minDeg * n;
+    var acc = 0;
+    var segs = raw.map(function (s) {
+      var deg = minDeg + free * (s.r / sum);
+      var seg = { label: s.label, start: acc, deg: deg };
+      acc += deg;
+      return seg;
+    });
+    segs[segs.length - 1].deg += 360 - acc; // 丸め誤差を最後で吸収
+    return segs;
+  }
+
+  // 円盤（色＋ラベル）を描画
+  function renderWheel(segs) {
+    var stops = [];
+    var a = 0;
+    segs.forEach(function (s) {
+      stops.push(COLOR[s.label] + " " + a + "deg " + (a + s.deg) + "deg");
+      a += s.deg;
+    });
+    wheel.style.background = "conic-gradient(" + stops.join(",") + ")";
+
+    wheel.querySelectorAll(".seg-label").forEach(function (el) { el.remove(); });
+    segs.forEach(function (s) {
+      var mid = s.start + s.deg / 2;
+      var lab = document.createElement("div");
+      lab.className = "seg-label" + (s.label === "全員" ? " zen" : "");
+      lab.textContent = s.label;
+      lab.style.transform = "rotate(" + mid + "deg) translateY(-82px) rotate(" + (-mid) + "deg)";
+      wheel.appendChild(lab);
+    });
+  }
+
+  // 角度（上=0・時計回り）から当たった扇のラベルを返す
+  function segmentAt(angle) {
+    angle = ((angle % 360) + 360) % 360;
+    for (var i = 0; i < currentSegs.length; i++) {
+      var s = currentSegs[i];
+      if (angle >= s.start && angle < s.start + s.deg) return s.label;
+    }
+    return currentSegs[currentSegs.length - 1].label;
+  }
+
+  function currentRotationDeg() {
+    var st = getComputedStyle(wheel).transform;
+    if (!st || st === "none") return 0;
+    var m = st.match(/matrix\(([^)]+)\)/);
+    if (!m) return curAngle || 0;
+    var v = m[1].split(",").map(parseFloat);
+    var a = Math.atan2(v[1], v[0]) * 180 / Math.PI; // -180..180
+    return a;
+  }
+
+  var spinRAF = null;
+  function openRoulette() {
+    state = "roulette";
+    app.classList.remove("state-pop");
+    app.classList.add("state-roulette");
+
+    // タップ回数に応じて扇（面積ランダム）を作って描画
+    currentSegs = buildSegments(taps);
+    renderWheel(currentSegs);
+
+    spinning = true;
+    stopped = false;
+    stopBtn.disabled = false;
+    stopBtn.textContent = "ストップ";
+
+    // 一定速度でぐるぐる（rAFで加算回転）
+    curAngle = 0;
+    wheel.style.transition = "none";
+    var last = null;
+    var speed = 520; // 度/秒
+    function tick(ts) {
+      if (!spinning) return;
+      if (last == null) last = ts;
+      var dt = (ts - last) / 1000;
+      last = ts;
+      curAngle = (curAngle + speed * dt) % 360;
+      wheel.style.transform = "rotate(" + curAngle + "deg)";
+      spinRAF = requestAnimationFrame(tick);
+    }
+    spinRAF = requestAnimationFrame(tick);
+  }
+
+  function stopRoulette() {
+    if (state !== "roulette" || stopped) return;
+    stopped = true;
+    spinning = false;
+    if (spinRAF) cancelAnimationFrame(spinRAF);
+    stopBtn.disabled = true;
+
+    // 止める位置はランダム（扇の面積が広いほど当たりやすい）
+    var from = ((currentRotationDeg() % 360) + 360) % 360;
+    var extra = Math.random() * 360;
+    var finalDeg = from + 360 * 5 + extra;             // 5周まわして減速
+
+    // 針（上）の真下に来た扇が出目
+    var pointerAngle = (360 - (finalDeg % 360)) % 360;
+    var result = segmentAt(pointerAngle);
+
+    // 現在角を固定してからトランジションで減速着地
+    wheel.style.transition = "none";
+    wheel.style.transform = "rotate(" + from + "deg)";
+    // 強制リフロー
+    void wheel.offsetWidth;
+    wheel.style.transition = "transform 3.2s cubic-bezier(0.15,0.72,0.2,1)";
+    wheel.style.transform = "rotate(" + finalDeg + "deg)";
+
+    var done = false;
+    function finish() {
+      if (done) return;
+      done = true;
+      wheel.removeEventListener("transitionend", finish);
+      showResult(result);
+    }
+    wheel.addEventListener("transitionend", finish);
+    setTimeout(finish, 3500); // 保険
+  }
+
+  function showResult(label) {
+    state = "result";
+    app.classList.remove("state-roulette");
+    app.classList.add("state-result");
+    if (label === "全員") {
+      // 「自分以外全員」を2段で表示
+      rbBig.innerHTML = '<span class="rb-small">自分以外</span>全員';
+      rbBig.className = "rb-big zenbig";
+    } else {
+      rbBig.textContent = label;    // ×1〜×4 は数字だけ
+      rbBig.className = "rb-big";
+    }
+    playSound(SOUND_POP);
+  }
+
+  // ===== リトライ =====
+  function retry() {
+    state = "playing";
+    app.className = "state-playing";
+    bottleStage.className = "";
+    bottleBody.src = ""; bottleBody.classList.remove("opened");
+    bottleCap.src = ""; bottleCap.classList.remove("go");
+    bottleMouth.classList.remove("show");
+    fx.innerHTML = "";
+    // ルーレットを初期化
+    spinning = false; stopped = false;
+    if (spinRAF) cancelAnimationFrame(spinRAF);
+    wheel.style.transition = "none";
+    wheel.style.transform = "rotate(0deg)";
+    rbBig.className = "rb-big";
+    stopBtn.disabled = false;
+    buildLayout();
+    layoutPanel();
+    buildGrid();
+  }
+
+  function toggleMute() {
+    muted = !muted;
+    try { localStorage.setItem("okoru_muted", muted ? "1" : "0"); } catch (e) {}
+    updateMuteIcon();
+  }
+
+  // ===== イベント =====
+  panel.addEventListener("pointerdown", onPointerDown);
+  window.addEventListener("pointerup", onPointerUp);
+  window.addEventListener("pointercancel", onPointerCancel);
+  panel.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  panel.addEventListener("dragstart", function (e) { e.preventDefault(); });
+
+  stopBtn.addEventListener("click", stopRoulette);
+  muteBtn.addEventListener("click", toggleMute);
+  retryBtn.addEventListener("click", function () { if (state === "result") retry(); });
+  document.getElementById("backBtn").addEventListener("click", function () {});
+  document.getElementById("noAdsBtn").addEventListener("click", function () {});
+
+  var resizeTimer = null;
+  window.addEventListener("resize", function () {
+    if (resizeTimer) clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(layoutPanel, 100);
+  });
+  window.addEventListener("orientationchange", function () { setTimeout(layoutPanel, 200); });
+
+  // ===== 起動 =====
+  var started = false;
+  function start() {
+    if (started) return;
+    started = true;
+    preloadAll().then(function () {
+      loadText.textContent = "準備完了！";
+      buildLayout();
+      layoutPanel();
+      buildGrid();
+      state = "playing";
+      app.className = "state-playing";
+      loading.classList.add("hidden");
+      setTimeout(function () { loading.style.display = "none"; }, 350);
+    });
+  }
+  window.addEventListener("load", start);
+  if (document.readyState === "complete") start();
+})();
+</script>
+</body>
+</html>
